@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binary Search Tree Explorer</title>
+<style>
+  :root { --bg:#f4f7fb; --panel:#fff; --ink:#172033; --muted:#64748b; --blue:#2563eb; --line:#cbd5e1; --green:#16a34a; --orange:#f59e0b; --red:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:28px 20px 18px; text-align:center; background:linear-gradient(120deg,#e0ecff,#f8fbff); border-bottom:1px solid #dbe5f2; }
+  h1 { margin:0 0 8px; font-size:clamp(1.5rem,4vw,2.25rem); }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1180px; margin:22px auto; padding:0 16px 32px; display:grid; grid-template-columns:300px 1fr; gap:18px; }
+  .panel { background:var(--panel); border:1px solid #e2e8f0; border-radius:16px; padding:18px; box-shadow:0 5px 18px #0f172a0a; }
+  h2 { font-size:1.05rem; margin:0 0 14px; }
+  label { display:block; font-size:.88rem; font-weight:650; margin:13px 0 6px; }
+  input { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:9px; font:inherit; outline:none; }
+  input:focus { border-color:var(--blue); box-shadow:0 0 0 3px #2563eb18; }
+  .buttons { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  button { border:0; border-radius:9px; padding:10px 12px; font:600 .9rem inherit; font-weight:650; cursor:pointer; background:#e8eef8; color:#1e293b; }
+  button.primary { background:var(--blue); color:white; }
+  button.danger { background:#fee2e2; color:#991b1b; }
+  button:hover { filter:brightness(.97); transform:translateY(-1px); }
+  button:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+  .hint { color:var(--muted); font-size:.82rem; line-height:1.45; margin:12px 0 0; }
+  .stage { min-width:0; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .toolbar h2 { margin:0; }
+  .status { color:var(--muted); font-size:.88rem; }
+  #treeCanvas { width:100%; height:440px; display:block; background:linear-gradient(#fff,#fbfdff); border:1px solid #e2e8f0; border-radius:12px; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:.8rem; margin-top:10px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+  .explain { margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .info { background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:10px; min-height:82px; }
+  .info strong { display:block; margin-bottom:5px; font-size:.85rem; }
+  .info span { color:var(--muted); font-size:.88rem; line-height:1.4; }
+  #steps { margin:8px 0 0; padding-left:20px; color:#475569; font-size:.86rem; line-height:1.6; max-height:120px; overflow:auto; }
+  .complexity { margin-top:14px; font-size:.84rem; color:var(--muted); line-height:1.5; }
+  @media(max-width:800px) { main { grid-template-columns:1fr; } #treeCanvas { height:360px; } }
+  @media(max-width:480px) { .explain { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Binary Search Tree Explorer</h1>
+  <p>Build a tree, search for a value, and watch the algorithm make decisions.</p>
+</header>
+<main>
+  <aside class="panel">
+    <h2>Tree controls</h2>
+    <label for="value">Enter an integer</label>
+    <input id="value" type="number" placeholder="e.g. 42" />
+    <div class="buttons">
+      <button class="primary" id="insertBtn">Insert value</button>
+      <button id="searchBtn">Search value</button>
+      <button id="randomBtn">Random tree</button>
+      <button class="danger" id="clearBtn">Clear tree</button>
+    </div>
+    <label for="preset">Try an example</label>
+    <select id="preset" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;font:inherit">
+      <option value="">Choose a preset…</option>
+      <option value="50,30,70,20,40,60,80">Balanced tree</option>
+      <option value="50,30,20,10,5">Left-skewed tree</option>
+      <option value="10,20,30,40,50">Right-skewed tree</option>
+    </select>
+    <p class="hint">Duplicates are ignored. A Binary Search Tree (BST) stores smaller values to the left and larger values to the right of each node.</p>
+    <div class="complexity">
+      <strong>Search complexity</strong><br>
+      Average: O(log n) for a reasonably balanced tree.<br>
+      Worst case: O(n) when the tree becomes skewed.
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="panel">
+      <div class="toolbar">
+        <h2>Tree visualization</h2>
+        <span class="status" id="treeStatus">0 nodes</span>
+      </div>
+      <canvas id="treeCanvas" aria-label="Binary search tree visualization"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#94a3b8"></i>Unvisited</span>
+        <span><i class="dot" style="background:#f59e0b"></i>Current node</span>
+        <span><i class="dot" style="background:#16a34a"></i>Found</span>
+        <span><i class="dot" style="background:#dc2626"></i>Not found</span>
+      </div>
+      <div class="explain">
+        <div class="info"><strong>Current action</strong><span id="message">Insert values or search for a number to begin.</span></div>
+        <div class="info"><strong>Search path</strong><span id="path">No search performed yet.</span></div>
+      </div>
+      <strong style="display:block;margin-top:14px;font-size:.88rem">Decision log</strong>
+      <ol id="steps"><li>The BST rule: smaller goes left; larger goes right.</li></ol>
+    </div>
+  </section>
+</main>
+<script>
+class Node {
+  constructor(value) { this.value=value; this.left=null; this.right=null; this.x=0; this.y=0; }
+}
+let root=null, highlighted=null, found=null, failed=false, path=[];
+const canvas=document.getElementById('treeCanvas'), ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+function insert(value) {
+  if (!root) { root=new Node(value); return true; }
+  let cur=root;
+  while(true) {
+    if(value===cur.value) return false;
+    if(value<cur.value) { if(cur.left) cur=cur.left; else {cur.left=new Node(value);return true;} }
+    else { if(cur.right) cur=cur.right; else {cur.right=new Node(value);return true;} }
+  }
+}
+function size(node) { return node ? 1+size(node.left)+size(node.right) : 0; }
+function setMessage(msg) { $('message').textContent=msg; }
+function logSteps(items) { $('steps').innerHTML=''; items.forEach(t=>{const li=document.createElement('li');li.textContent=t;$('steps').appendChild(li);}); }
+function resetHighlight(){highlighted=null;found=null;failed=false;path=[];$('path').textContent='No search performed yet.';}
+function readValue(){const v=Number($('value').value); if($('value').value.trim()===''||!Number.isInteger(v)){setMessage('Please enter a valid integer.');return null;}return v;}
+function addValue(){
+  const v=readValue(); if(v===null)return;
+  resetHighlight();
+  const ok=insert(v);
+  setMessage(ok?`${v} was inserted while preserving the BST ordering.`:`${v} is already in the tree; duplicates are ignored.`);
+  logSteps(ok?[`Start at the root and compare ${v} with each visited node.`,`Move left for a smaller value and right for a larger value.`,`Insert ${v} at the first empty position.`]:[`A node containing ${v} already exists. No change was made.`]);
+  draw();
+}
+function searchValue(){
+  const v=readValue(); if(v===null)return;
+  highlighted=null;found=null;failed=false;path=[];
+  const steps=[]; let cur=root;
+  if(!cur){setMessage('The tree is empty. Insert some values first.');logSteps(['There are no nodes to search.']);draw();return;}
+  while(cur){
+    highlighted=cur; path.push(cur.value);
+    if(v===cur.value){found=cur;steps.push(`Compare ${v} with ${cur.value}: equal, so the value is found.`);break;}
+    if(v<cur.value){steps.push(`${v} < ${cur.value}: move to the left child.`);cur=cur.left;}
+    else {steps.push(`${v} > ${cur.value}: move to the right child.`);cur=cur.right;}
+  }
+  if(!found){failed=true;steps.push(`Reached an empty child. ${v} is not in this tree.`);}
+  setMessage(found?`Found ${v}! The search visited ${path.length} node(s).`:`${v} was not found. The search visited ${path.length} node(s).`);
+  $('path').textContent=path.join(' → ');
+  logSteps(steps);draw();
+}
+function layout(node,depth,state){
+  if(!node)return;
+  layout(node.left,depth+1,state);
+  node.x=state.index++;node.y=depth;
+  layout(node.right,depth+1,state);
+}
+function draw(){
+  const dpr=window.devicePixelRatio||1, rect=canvas.getBoundingClientRect();
+  canvas.width=Math.max(1,Math.floor(rect.width*dpr));canvas.height=Math.max(1,Math.floor(rect.height*dpr));
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,rect.width,rect.height);
+  const count=size(root);$('treeStatus').textContent=`${count} node${count===1?'':'s'}`;
+  if(!root){ctx.fillStyle='#94a3b8';ctx.font='15px system-ui';ctx.textAlign='center';ctx.fillText('Your tree will appear here',rect.width/2,rect.height/2);return;}
+  const state={index:0};layout(root,0,state);
+  const maxDepth=Math.max(...collect(root).map(n=>n.y));
+  const margin=36, usable=Math.max(20,rect.width-2*margin), gap=usable/Math.max(1,count-1);
+  const levelGap=Math.min(82,(rect.height-65)/Math.max(1,maxDepth));
+  const nodes=collect(root);
+  nodes.forEach(n=>{n.px=count===1?rect.width/2:margin+n.x*gap;n.py=38+n.y*levelGap;});
+  ctx.lineWidth=2;ctx.strokeStyle='#cbd5e1';
+  nodes.forEach(n=>{if(n.left){ctx.beginPath();ctx.moveTo(n.px,n.py);ctx.lineTo(n.left.px,n.left.py);ctx.stroke();}if(n.right){ctx.beginPath();ctx.moveTo(n.px,n.py);ctx.lineTo(n.right.px,n.right.py);ctx.stroke();}});
+  nodes.forEach(n=>{
+    ctx.beginPath();ctx.arc(n.px,n.py,19,0,Math.PI*2);
+    ctx.fillStyle=n===found?'#16a34a':n===highlighted?(failed?'#dc2626':'#f59e0b'):'#e2e8f0';ctx.fill();
+    ctx.strokeStyle=n===found?'#15803d':n===highlighted?(failed?'#b91c1c':'#d97706'):'#94a3b8';ctx.stroke();
+    ctx.fillStyle=n===highlighted||n===found?'#fff':'#172033';ctx.font='600 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n.value,n.px,n.py);
+  });
+}
+function collect(node,out=[]){if(node){out.push(node);collect(node.left,out);collect(node.right,out);}return out;}
+function clearTree(){root=null;resetHighlight();setMessage('Tree cleared. Insert a value to create a new root.');logSteps(['The tree is empty.']);draw();}
+function randomTree(){root=null;resetHighlight();const vals=[];while(vals.length<7){const v=Math.floor(Math.random()*90)+10;if(!vals.includes(v))vals.push(v);}vals.forEach(insert);setMessage(`Created a tree using: ${vals.join(', ')}.`);logSteps(['Values were inserted one at a time in this order: '+vals.join(', ')+'.','Notice how insertion order affects the shape of the BST.']);draw();}
+$('insertBtn').addEventListener('click',addValue);
+$('searchBtn').addEventListener('click',searchValue);
+$('clearBtn').addEventListener('click',clearTree);
+$('randomBtn').addEventListener('click',randomTree);
+$('value').addEventListener('keydown',e=>{if(e.key==='Enter')addValue();});
+$('preset').addEventListener('change',e=>{if(!e.target.value)return;root=null;resetHighlight();e.target.value.split(',').map(Number).forEach(insert);setMessage('Example tree loaded. Try searching for one of its values.');logSteps(['Inserted values in this order: '+e.target.value+'.','The shape illustrates how insertion order determines the tree.']);draw();});
+new ResizeObserver(draw).observe(canvas);
+draw();
+</script>
+</body>
+</html>
